@@ -1,0 +1,38 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.zip'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build
+        run: |
+          ZIP=$(git log -1 --diff-filter=AM --name-only --format= -- '*.zip' | head -n 1)
+          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then ZIP=$(ls -S *.zip | head -n 1); fi
+          echo "Kullanilan zip: $ZIP"
+          unzip -q -o "$ZIP"
+          sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
+          cd AnimeApp
+          gradle assembleDebug
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" AnimeApp/app/build/outputs/apk/debug/app-debug.apk --title "AniJW $(date -u +'%d.%m.%Y %H:%M')" --notes "AniJW APK"
