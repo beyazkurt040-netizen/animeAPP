@@ -1,0 +1,34 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build
+        run: |
+          ZIP=$(git log -1 --diff-filter=AM --name-only --format= -- '*.zip' | sed -n '1p')
+          echo "Kullanilan zip: $ZIP"
+          unzip -q "$ZIP"
+          sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
+          cd AnimeApp
+          gradle assembleDebug
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v${{ github.run_number }} AnimeApp/app/build/outputs/apk/debug/app-debug.apk --title "Anime v${{ github.run_number }}" --notes "APK"
