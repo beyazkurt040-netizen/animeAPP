@@ -99,7 +99,7 @@ jobs:
 
           # Remove old injected helper functions so reruns remain idempotent.
           for function_name in ("supabaseGet", "buildSupabaseCatalog"):
-              signature = re.compile(r"(?m)^private\\s+fun\\s+" + function_name + r"\\s*\\([^\\n]*\\)\\s*:[^\\n]*\\{")
+              signature = re.compile(r"(?m)^private\s+fun\s+" + function_name + r"\s*\([^\n]*\)\s*:[^\n]*\{")
               while True:
                   match = signature.search(source)
                   if not match:
@@ -107,7 +107,7 @@ jobs:
                   opening = source.find("{", match.start(), match.end())
                   depth = 0
                   end = None
-                  for line_match in re.finditer(r".*(?:\\n|$)", source[opening:]):
+                  for line_match in re.finditer(r".*(?:\n|$)", source[opening:]):
                       line = line_match.group(0)
                       depth += line.count("{") - line.count("}")
                       if depth == 0:
