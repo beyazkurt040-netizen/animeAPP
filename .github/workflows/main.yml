@@ -1,8 +1,0 @@
-name: Eski derleme (kapali)
-on:
-  workflow_dispatch:
-jobs:
-  noop:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "Bu dosya artik kullanilmiyor"
