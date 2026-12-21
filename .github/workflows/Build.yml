@@ -81,10 +81,11 @@ jobs:
               'getByName("release") { isMinifyEnabled = false }',
               'getByName("release") { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("anijwRelease") }',
           )
-          source = source.replace(
-              'implementation("androidx.media3:media3-exoplayer:1.4.1")',
-              'implementation("androidx.media3:media3-exoplayer:1.4.1")' + chr(10) + '    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")',
-          )
+          if 'implementation("androidx.media3:media3-exoplayer-hls:1.4.1")' not in source:
+              source = source.replace(
+                  'implementation("androidx.media3:media3-exoplayer:1.4.1")',
+                  'implementation("androidx.media3:media3-exoplayer:1.4.1")' + chr(10) + '    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")',
+              )
           path.write_text(source)
           PY
 
@@ -95,14 +96,16 @@ jobs:
 
           path = Path("AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt")
           source = path.read_text()
-          source = source.replace(
-              "import java.net.URL",
-              "import java.net.HttpURLConnection\nimport java.net.URL",
-          )
-          source = source.replace(
-              "import org.json.JSONObject",
-              "import org.json.JSONArray" + chr(10) + "import org.json.JSONObject",
-          )
+          if "import java.net.HttpURLConnection" not in source:
+              source = source.replace(
+                  "import java.net.URL",
+                  "import java.net.HttpURLConnection" + chr(10) + "import java.net.URL",
+              )
+          if "import org.json.JSONArray" not in source:
+              source = source.replace(
+                  "import org.json.JSONObject",
+                  "import org.json.JSONArray" + chr(10) + "import org.json.JSONObject",
+              )
           source = re.sub(
               r'const val CATALOG_URL = .*',
               '''const val SUPABASE_URL = "https://kuvjesmcyfnguhxwyxrl.supabase.co"
@@ -243,6 +246,7 @@ jobs:
           git add "$ZIP"
           if ! git diff --cached --quiet; then
             git commit -m "Remove exposed legacy signing material [skip ci]"
+            git pull --rebase origin main
             git push
           fi
 
