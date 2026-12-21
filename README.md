@@ -1,24 +1,26 @@
 # AniJW
 
-AniJW is an Android anime catalog and video player built with Kotlin, Jetpack Compose, and AndroidX Media3.
+AniJW Android uygulamasını kullanmak için aşağıdaki adımları izleyin.
 
-## Data source
+## APK indirme
 
-The Android app reads only published records from the Supabase Data API:
+1. [AniJW Releases sayfasını açın](https://github.com/beyazkurt040-netizen/animeAPP/releases/latest).
+2. En güncel sürümün **Assets** bölümünü açın.
+3. `app-release.apk` dosyasına dokunarak indirin.
 
-- `animes`: requires `id` and `is_published`; title, description, poster, and genre fields are read when available.
-- `episodes`: requires `anime_id`, `video_url`, and `is_published`; `season_number`, `episode_number`, and `episode_title` are optional.
+## Android'e kurulum
 
-The app accepts common title and poster field alternatives, caches the last successful catalog, and falls back to its bundled sample catalog when Supabase is empty or unavailable.
+1. İndirme tamamlandığında APK dosyasını açın.
+2. Android izin isterse, yalnızca APK'yı indirdiğiniz tarayıcı veya dosya yöneticisi için **Bu kaynaktan izin ver** seçeneğini etkinleştirin.
+3. Kurulum ekranında **Yükle** seçeneğine dokunun.
+4. Kurulum tamamlanınca uygulamayı açın.
 
-Keep Row Level Security enabled. Public read policies should expose only rows where `is_published = true`.
+Android sürümüne göre menü ve izin adlarının görünümü değişebilir. Kurulumdan sonra isterseniz bilinmeyen uygulama yükleme iznini tekrar kapatabilirsiniz.
 
-## Video playback
+## Güncelleme
 
-The player uses AndroidX Media3 with HLS support. Store only video URLs that you own or are authorized to distribute.
+Yeni sürüm çıktığında aynı Releases sayfasından en güncel APK'yı indirin ve mevcut uygulamanın üzerine kurun. Android güncelleme yerine kurulum hatası verirse uygulamanın imza uyumluluğunu kontrol edin; verileriniz silinebileceğinden uygulamayı hemen kaldırmayın.
 
-## Release builds
+## Güvenli indirme
 
-GitHub Actions builds the signed release APK. The signing keystore and passwords must remain in GitHub Actions Secrets and must never be committed to the repository.
-
-The Supabase publishable key is intended for client apps. Never put a Supabase secret or service-role key in the Android app.
+APK'yı yalnızca bu GitHub deposunun resmi Releases sayfasından indirin. Başka sitelerde paylaşılan dosyaların güvenilirliği garanti edilmez.
