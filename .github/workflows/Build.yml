@@ -84,6 +84,117 @@ jobs:
           path.write_text(source)
           PY
 
+          # Connect the app's read-only catalog to Supabase using the publishable key and RLS.
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          path = Path("AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt")
+          source = path.read_text()
+          source = source.replace(
+              "import java.net.URL",
+              "import java.net.HttpURLConnection\\nimport java.net.URL",
+          )
+          source = re.sub(
+              r'const val CATALOG_URL = .*',
+              '''const val SUPABASE_URL = "https://kuvjesmcyfnguhxwyxrl.supabase.co"
+          const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DkT5K6eZBq4trNYXqUX6BQ_jx29tlCX"''',
+              source,
+              count=1,
+          )
+
+          start = source.index("suspend fun loadCatalog(")
+          end = source.index("\\nclass MainActivity", start)
+          new_loader = """
+          private fun supabaseGet(resource: String): String {
+              val connection = URL("$SUPABASE_URL/rest/v1/$resource").openConnection() as HttpURLConnection
+              try {
+                  connection.requestMethod = "GET"
+                  connection.connectTimeout = 15000
+                  connection.readTimeout = 20000
+                  connection.setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+                  connection.setRequestProperty("Authorization", "Bearer $SUPABASE_PUBLISHABLE_KEY")
+                  connection.setRequestProperty("Accept", "application/json")
+                  val code = connection.responseCode
+                  val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                  val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                  if (code !in 200..299) {
+                      throw IllegalStateException("Supabase bağlantı hatası ($code)")
+                  }
+                  return body
+              } finally {
+                  connection.disconnect()
+              }
+          }
+
+          private fun buildSupabaseCatalog(): String {
+              val animeRows = JSONArray(
+                  supabaseGet("animes?select=id,title,description,poster_url,genres,release_year&is_published=eq.true&order=created_at.desc")
+              )
+              val episodeRows = JSONArray(
+                  supabaseGet("episodes?select=anime_id,season_number,episode_number,episode_title,video_url&is_published=eq.true&order=season_number.asc,episode_number.asc")
+              )
+              val result = JSONArray()
+
+              for (i in 0 until animeRows.length()) {
+                  val anime = animeRows.getJSONObject(i)
+                  val animeId = anime.optString("id")
+                  if (animeId.isBlank()) continue
+
+                  val episodes = JSONArray()
+                  for (j in 0 until episodeRows.length()) {
+                      val episode = episodeRows.getJSONObject(j)
+                      if (episode.optString("anime_id") != animeId) continue
+                      val videoUrl = episode.optString("video_url")
+                      if (videoUrl.isBlank()) continue
+
+                      val season = episode.optInt("season_number", 1)
+                      val number = episode.optInt("episode_number", j + 1)
+                      val episodeTitle = episode.optString("episode_title").takeIf { it.isNotBlank() }
+                          ?: "Sezon $season · Bölüm $number"
+                      episodes.put(JSONObject().put("title", episodeTitle).put("url", videoUrl))
+                  }
+                  if (episodes.length() == 0) continue
+
+                  val genres = anime.optJSONArray("genres")?.let { values ->
+                      (0 until values.length())
+                          .mapNotNull { values.optString(it).takeIf { value -> value.isNotBlank() } }
+                          .joinToString(", ")
+                          .ifBlank { "Genel" }
+                  } ?: "Genel"
+
+                  result.put(
+                      JSONObject()
+                          .put("id", animeId)
+                          .put("title", anime.optString("title"))
+                          .put("cover", anime.optString("poster_url"))
+                          .put("banner", "")
+                          .put("description", anime.optString("description"))
+                          .put("category", genres)
+                          .put("featured", false)
+                          .put("episodes", episodes)
+                  )
+              }
+              return JSONObject().put("animes", result).toString()
+          }
+
+          suspend fun loadCatalog(ctx: Context): List<Anime> = withContext(Dispatchers.IO) {
+              val prefs = ctx.getSharedPreferences("anime", Context.MODE_PRIVATE)
+              try {
+                  val text = buildSupabaseCatalog()
+                  prefs.edit().putString("catalog_cache", text).apply()
+                  parseCatalog(text)
+              } catch (e: Exception) {
+                  val cached = prefs.getString("catalog_cache", null)
+                  if (cached != null) parseCatalog(cached)
+                  else parseCatalog(ctx.assets.open("catalog.json").bufferedReader().use { it.readText() })
+              }
+          }
+          """
+          source = source[:start] + new_loader + source[end:]
+          path.write_text(source)
+          PY
+
           # Remove the exposed legacy private signing file from the project archive.
           rm -f AnimeApp/app/anijw.p12
           rm -f "$ZIP"
