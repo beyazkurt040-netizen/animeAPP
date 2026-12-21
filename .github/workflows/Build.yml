@@ -76,7 +76,7 @@ jobs:
           cp "$RUNNER_TEMP/AnimeApp-clean.zip" "$ZIP"
           unzip -q -o "$ZIP"
 
-          sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
+          sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json?v=${{ github.sha }}"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
 
           python3 - <<'PY'
           from pathlib import Path
