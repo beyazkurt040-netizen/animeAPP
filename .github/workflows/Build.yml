@@ -11,10 +11,6 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: anijw-build-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -136,10 +132,10 @@ jobs:
 
           private fun buildSupabaseCatalog(): String {
               val animeRows = JSONArray(
-                  supabaseGet("animes?select=id,title,description,poster_url,genres,release_year&is_published=eq.true&order=created_at.desc")
+                  supabaseGet("animes?select=*&is_published=eq.true")
               )
               val episodeRows = JSONArray(
-                  supabaseGet("episodes?select=anime_id,season_number,episode_number,episode_title,video_url&is_published=eq.true&order=season_number.asc,episode_number.asc")
+                  supabaseGet("episodes?select=*&is_published=eq.true")
               )
               val result = JSONArray()
 
@@ -147,18 +143,28 @@ jobs:
                   val anime = animeRows.getJSONObject(i)
                   val animeId = anime.optString("id")
                   if (animeId.isBlank()) continue
+                  val animeTitle = anime.optString("title").ifBlank { anime.optString("name") }
+                  val poster = anime.optString("poster_url")
+                      .ifBlank { anime.optString("cover_url") }
+                      .ifBlank { anime.optString("image_url") }
+                      .ifBlank { anime.optString("poster") }
+                      .ifBlank { anime.optString("cover") }
+                  val description = anime.optString("description")
+                      .ifBlank { anime.optString("synopsis") }
 
                   val episodes = JSONArray()
                   for (j in 0 until episodeRows.length()) {
                       val episode = episodeRows.getJSONObject(j)
                       if (episode.optString("anime_id") != animeId) continue
                       val videoUrl = episode.optString("video_url")
+                          .ifBlank { episode.optString("url") }
                       if (videoUrl.isBlank()) continue
 
                       val season = episode.optInt("season_number", 1)
                       val number = episode.optInt("episode_number", j + 1)
-                      val episodeTitle = episode.optString("episode_title").takeIf { it.isNotBlank() }
-                          ?: "Sezon $season · Bölüm $number"
+                      val episodeTitle = episode.optString("episode_title")
+                          .ifBlank { episode.optString("title") }
+                          .ifBlank { "Sezon $season · Bölüm $number" }
                       episodes.put(JSONObject().put("title", episodeTitle).put("url", videoUrl))
                   }
                   if (episodes.length() == 0) continue
@@ -173,10 +179,10 @@ jobs:
                   result.put(
                       JSONObject()
                           .put("id", animeId)
-                          .put("title", anime.optString("title"))
-                          .put("cover", anime.optString("poster_url"))
+                          .put("title", animeTitle)
+                          .put("cover", poster)
                           .put("banner", "")
-                          .put("description", anime.optString("description"))
+                          .put("description", description)
                           .put("category", genres)
                           .put("featured", false)
                           .put("episodes", episodes)
