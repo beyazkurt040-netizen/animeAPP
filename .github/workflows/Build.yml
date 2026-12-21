@@ -96,6 +96,27 @@ jobs:
 
           path = Path("AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt")
           source = path.read_text()
+
+          # Remove old injected helper functions so reruns remain idempotent.
+          for function_name in ("supabaseGet", "buildSupabaseCatalog"):
+              signature = re.compile(r"(?m)^private\\s+fun\\s+" + function_name + r"\\s*\\([^\\n]*\\)\\s*:[^\\n]*\\{")
+              while True:
+                  match = signature.search(source)
+                  if not match:
+                      break
+                  opening = source.find("{", match.start(), match.end())
+                  depth = 0
+                  end = None
+                  for line_match in re.finditer(r".*(?:\\n|$)", source[opening:]):
+                      line = line_match.group(0)
+                      depth += line.count("{") - line.count("}")
+                      if depth == 0:
+                          end = opening + line_match.end()
+                          break
+                  if end is None:
+                      raise SystemExit("Could not safely remove old " + function_name + " function")
+                  source = source[:match.start()] + source[end:]
+
           if "import java.net.HttpURLConnection" not in source:
               source = source.replace(
                   "import java.net.URL",
