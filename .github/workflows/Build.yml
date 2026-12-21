@@ -256,7 +256,7 @@ jobs:
             echo "Legacy signing file still exists in archive"
             exit 1
           fi
-          if unzip -p "$ZIP" AnimeApp/app/build.gradle.kts | grep -q 'anijw2026'; then
+          if unzip -p "$ZIP" AnimeApp/app/build.gradle.kts | grep -qi 'anijw2026'; then
             echo "Legacy signing password still exists in archive"
             exit 1
           fi
