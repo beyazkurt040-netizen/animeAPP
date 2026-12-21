@@ -320,10 +320,29 @@ jobs:
                   "WebView imports"
               )
 
-          # Drive links are detected by URL in PlayerScreen; no Episode model change is required.
+          # Extend Episode safely; existing constructors remain source-compatible.
+          if "data class Episode(val title: String, val url: String, val videoType: String = \"direct\")" not in source:
+              import re
+              source, count = re.subn(
+                  r"data class Episode\\(val title: String, val url: String\\)",
+                  'data class Episode(val title: String, val url: String, val videoType: String = "direct")',
+                  source,
+                  count=1,
+              )
+              if count != 1:
+                  raise SystemExit("Could not locate Episode data class")
 
-          start = source.index("@androidx.annotation.OptIn(UnstableApi::class)\n@Composable\nfun PlayerScreen(")
-          end = source.index("\n\n// ---------------- PROFİL", start)
+          import re
+          match = re.search(r"(?m)^@androidx\\.annotation\\.OptIn\\(UnstableApi::class\\)\\n@Composable\\nfun PlayerScreen\\(", source)
+          if not match:
+              match = re.search(r"(?m)^@Composable\\nfun PlayerScreen\\(", source)
+          if not match:
+              raise SystemExit("Could not locate PlayerScreen declaration")
+          start = match.start()
+          next_composable = re.search(r"(?m)^@Composable\\n", source[match.end():])
+          if not next_composable:
+              raise SystemExit("Could not locate the next top-level composable after PlayerScreen")
+          end = match.end() + next_composable.start()
           new_player = r'''
           @Composable
           fun PlayerScreen(a: Anime, start: Int, prefs: SharedPreferences) {
