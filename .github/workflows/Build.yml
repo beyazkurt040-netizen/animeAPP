@@ -76,6 +76,25 @@ jobs:
           cp "$RUNNER_TEMP/AnimeApp-clean.zip" "$ZIP"
           unzip -q -o "$ZIP"
 
+          # Temporary catalog-source diagnostics to identify stale/demo data paths.
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt")
+          lines = p.read_text(encoding="utf-8").splitlines()
+          keys = ("CATALOG_URL", "buildSupabaseCatalog", "supabaseGet", "catalog.json", "ornek", "örnek", "sample", "demo")
+          hits = [i for i, line in enumerate(lines) if any(k.lower() in line.lower() for k in keys)]
+          print("=== CATALOG SOURCE DIAGNOSTICS ===")
+          shown = set()
+          for i in hits:
+              lo, hi = max(0, i-8), min(len(lines), i+12)
+              if any(j in shown for j in range(lo, hi)):
+                  continue
+              shown.update(range(lo, hi))
+              print(f"--- lines {lo+1}-{hi} ---")
+              for j in range(lo, hi): print(f"{j+1}: {lines[j]}")
+          print("=== END CATALOG SOURCE DIAGNOSTICS ===")
+          PY
+
           sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json?v=${{ github.sha }}"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
 
           python3 - <<'PY'
