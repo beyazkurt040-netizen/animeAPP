@@ -1,36 +1,6 @@
 {
   "animes": [
     {
-      "id": "ornek-1",
-      "title": "Örnek Anime 1",
-      "cover": "https://picsum.photos/seed/anime1/400/600",
-      "description": "Bu bir örnek anime açıklamasıdır. Kendi animenizin özetini buraya yazın.",
-      "category": "Aksiyon",
-      "episodes": [
-        {
-          "title": "Bölüm 1",
-          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
-        },
-        {
-          "title": "Bölüm 2",
-          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
-        }
-      ]
-    },
-    {
-      "id": "ornek-2",
-      "title": "Örnek Anime 2",
-      "cover": "https://picsum.photos/seed/anime2/400/600",
-      "description": "İkinci örnek anime.",
-      "category": "Macera",
-      "episodes": [
-        {
-          "title": "Bölüm 1",
-          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
-        }
-      ]
-    },
-    {
       "id": "vinland-saga",
       "title": "Vinland Saga",
       "cover": "https://picsum.photos/seed/vinlandsaga/400/600",
