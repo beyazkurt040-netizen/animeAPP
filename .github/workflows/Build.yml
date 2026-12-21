@@ -81,6 +81,10 @@ jobs:
               'getByName("release") { isMinifyEnabled = false }',
               'getByName("release") { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("anijwRelease") }',
           )
+          source = source.replace(
+              'implementation("androidx.media3:media3-exoplayer:1.4.1")',
+              'implementation("androidx.media3:media3-exoplayer:1.4.1")' + chr(10) + '    implementation("androidx.media3:media3-exoplayer-hls:1.4.1")',
+          )
           path.write_text(source)
           PY
 
