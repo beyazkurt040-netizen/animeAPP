@@ -76,26 +76,58 @@ jobs:
           cp "$RUNNER_TEMP/AnimeApp-clean.zip" "$ZIP"
           unzip -q -o "$ZIP"
 
-          # Temporary catalog-source diagnostics to identify stale/demo data paths.
+          sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json?v=${{ github.sha }}"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
           python3 - <<'PY'
           from pathlib import Path
           p = Path("AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt")
-          lines = p.read_text(encoding="utf-8").splitlines()
-          keys = ("CATALOG_URL", "buildSupabaseCatalog", "supabaseGet", "catalog.json", "ornek", "örnek", "sample", "demo")
-          hits = [i for i, line in enumerate(lines) if any(k.lower() in line.lower() for k in keys)]
-          print("=== CATALOG SOURCE DIAGNOSTICS ===")
-          shown = set()
-          for i in hits:
-              lo, hi = max(0, i-8), min(len(lines), i+12)
-              if any(j in shown for j in range(lo, hi)):
-                  continue
-              shown.update(range(lo, hi))
-              print(f"--- lines {lo+1}-{hi} ---")
-              for j in range(lo, hi): print(f"{j+1}: {lines[j]}")
-          print("=== END CATALOG SOURCE DIAGNOSTICS ===")
+          s = p.read_text(encoding="utf-8")
+          key_line = 'const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DkT5K6eZBq4trNYXqUX6BQ_jx29tlCX"'
+          if key_line not in s:
+              raise SystemExit("Supabase key declaration not found")
+          catalog_line = 'const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json?v=${{ github.sha }}"'
+          import os
+          catalog_line = 'const val CATALOG_URL = "https://raw.githubusercontent.com/' + os.environ.get("GITHUB_REPOSITORY", "beyazkurt040-netizen/animeAPP") + '/main/catalog.json?v=' + os.environ.get("GITHUB_SHA", "latest") + '"'
+          if "const val CATALOG_URL =" in s:
+              import re
+              s = re.sub(r'const val CATALOG_URL = .*', catalog_line, s, count=1)
+          else:
+              s = s.replace(key_line, key_line + "\\n" + catalog_line, 1)
+          marker = "suspend fun loadCatalog("
+          pos = s.find(marker)
+          if pos < 0:
+              raise SystemExit("loadCatalog function not found")
+          brace = s.find("{", pos)
+          depth = 0
+          close = -1
+          for i in range(brace, len(s)):
+              if s[i] == "{": depth += 1
+              elif s[i] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      close = i
+                      break
+          if close < 0:
+              raise SystemExit("Could not locate end of loadCatalog")
+          replacement = '''suspend fun loadCatalog(ctx: Context): List<Anime> = withContext(Dispatchers.IO) {
+              val connection = URL(CATALOG_URL).openConnection() as HttpURLConnection
+              try {
+                  connection.requestMethod = "GET"
+                  connection.connectTimeout = 15000
+                  connection.readTimeout = 20000
+                  connection.setRequestProperty("Accept", "application/json")
+                  val code = connection.responseCode
+                  if (code !in 200..299) throw IllegalStateException("Katalog bağlantı hatası ($code)")
+                  val body = connection.inputStream.bufferedReader().use { it.readText() }
+                  val parsed = parseCatalog(body)
+                  if (parsed.isEmpty()) throw IllegalStateException("Katalog boş")
+                  parsed
+              } finally {
+                  connection.disconnect()
+              }
+          }'''
+          s = s[:pos] + replacement + s[close+1:]
+          p.write_text(s, encoding="utf-8")
           PY
-
-          sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json?v=${{ github.sha }}"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
 
           python3 - <<'PY'
           from pathlib import Path
