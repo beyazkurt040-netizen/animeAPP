@@ -53,7 +53,7 @@ jobs:
           path = Path("AnimeApp/app/build.gradle.kts")
           source = path.read_text()
           source, count = re.subn(
-              r'    signingConfigs [{].*?\\n    [}]',
+              r'    signingConfigs [{].*?\n    [}]',
               '''    signingConfigs {
                   create("anijwRelease") {
                       storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: error("Missing keystore path"))
@@ -114,6 +114,6 @@ jobs:
           APK="AnimeApp/app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
           TAG="apk-$(date -u +%Y%m%d-%H%M%S)"
-          gh release create "$TAG" "$APK" \\
-            --title "AniJW Signed Release $(date -u +'%d.%m.%Y %H:%M')" \\
+          gh release create "$TAG" "$APK" \
+            --title "AniJW Signed Release $(date -u +'%d.%m.%Y %H:%M')" \
             --notes "AniJW signed Release APK"
