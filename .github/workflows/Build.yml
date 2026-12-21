@@ -245,7 +245,7 @@ jobs:
                           .put("episodes", episodes)
                   )
               }
-              # Add the user-approved Google Drive test episode to the catalog at build time.
+              // Add the user-approved Google Drive test episode to the catalog at build time.
           var vinland: JSONObject? = null
           for (i in 0 until result.length()) {
               val candidate = result.getJSONObject(i)
@@ -320,21 +320,7 @@ jobs:
                   "WebView imports"
               )
 
-          replace_once(
-              "data class Episode(val title: String, val url: String)",
-              'data class Episode(val title: String, val url: String, val videoType: String = "direct")',
-              "Episode model"
-          )
-          replace_once(
-              'episodes.add(Episode(e.getString("title"), e.getString("url")))',
-              'episodes.add(Episode(e.getString("title"), e.getString("url"), e.optString("video_type", e.optString("type", "direct"))))',
-              "catalog episode parser"
-          )
-          replace_once(
-              '.put("title", episodeTitle).put("url", videoUrl))',
-              '.put("title", episodeTitle).put("url", videoUrl).put("video_type", episode.optString("video_type", episode.optString("type", "direct"))))',
-              "Supabase episode mapping"
-          )
+          # Drive links are detected by URL in PlayerScreen; no Episode model change is required.
 
           start = source.index("@androidx.annotation.OptIn(UnstableApi::class)\n@Composable\nfun PlayerScreen(")
           end = source.index("\n\n// ---------------- PROFİL", start)
