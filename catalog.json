@@ -7,8 +7,14 @@
       "description": "Bu bir örnek anime açıklamasıdır. Kendi animenizin özetini buraya yazın.",
       "category": "Aksiyon",
       "episodes": [
-        { "title": "Bölüm 1", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4" },
-        { "title": "Bölüm 2", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4" }
+        {
+          "title": "Bölüm 1",
+          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"
+        },
+        {
+          "title": "Bölüm 2",
+          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4"
+        }
       ]
     },
     {
@@ -18,8 +24,24 @@
       "description": "İkinci örnek anime.",
       "category": "Macera",
       "episodes": [
-        { "title": "Bölüm 1", "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4" }
+        {
+          "title": "Bölüm 1",
+          "url": "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4"
+        }
+      ]
+    },
+    {
+      "id": "vinland-saga",
+      "title": "Vinland Saga",
+      "cover": "https://picsum.photos/seed/vinlandsaga/400/600",
+      "description": "Vinland Saga",
+      "category": "Tarihi, Macera, Aksiyon",
+      "episodes": [
+        {
+          "title": "1. Bölüm",
+          "url": "https://drive.google.com/file/d/1mYP5LqpM1yjJqSa-bgZOW5xjbtXej2Te/view?usp=drivesdk"
+        }
       ]
     }
   ]
-}
+}\n
