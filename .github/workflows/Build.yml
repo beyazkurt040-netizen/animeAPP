@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: anijw-release-build
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -143,10 +147,11 @@ jobs:
                   val anime = animeRows.getJSONObject(i)
                   val animeId = anime.optString("id")
                   if (animeId.isBlank()) continue
-                  val animeTitle = anime.optString("title").ifBlank { anime.optString("name") }
+                  val animeTitle = anime.optString("title").ifBlank { anime.optString("name") }.ifBlank { anime.optString("anime_name") }
                   val poster = anime.optString("poster_url")
                       .ifBlank { anime.optString("cover_url") }
                       .ifBlank { anime.optString("image_url") }
+                      .ifBlank { anime.optString("cover_image_url") }
                       .ifBlank { anime.optString("poster") }
                       .ifBlank { anime.optString("cover") }
                   val description = anime.optString("description")
@@ -169,12 +174,16 @@ jobs:
                   }
                   if (episodes.length() == 0) continue
 
-                  val genres = anime.optJSONArray("genres")?.let { values ->
-                      (0 until values.length())
-                          .mapNotNull { values.optString(it).takeIf { value -> value.isNotBlank() } }
+                  val genreArray = anime.optJSONArray("genres")
+                  val genres = when {
+                      genreArray != null -> (0 until genreArray.length())
+                          .mapNotNull { genreArray.optString(it).takeIf { value -> value.isNotBlank() } }
                           .joinToString(", ")
                           .ifBlank { "Genel" }
-                  } ?: "Genel"
+                      anime.optString("genres").isNotBlank() -> anime.optString("genres")
+                      anime.optString("genre").isNotBlank() -> anime.optString("genre")
+                      else -> anime.optString("category").ifBlank { "Genel" }
+                  }
 
                   result.put(
                       JSONObject()
@@ -195,8 +204,15 @@ jobs:
               val prefs = ctx.getSharedPreferences("anime", Context.MODE_PRIVATE)
               try {
                   val text = buildSupabaseCatalog()
-                  prefs.edit().putString("catalog_cache", text).apply()
-                  parseCatalog(text)
+                  val parsed = parseCatalog(text)
+                  if (parsed.isNotEmpty()) {
+                      prefs.edit().putString("catalog_cache", text).apply()
+                      parsed
+                  } else {
+                      val cached = prefs.getString("catalog_cache", null)
+                      if (cached != null) parseCatalog(cached)
+                      else parseCatalog(ctx.assets.open("catalog.json").bufferedReader().use { it.readText() })
+                  }
               } catch (e: Exception) {
                   val cached = prefs.getString("catalog_cache", null)
                   if (cached != null) parseCatalog(cached)
@@ -212,6 +228,14 @@ jobs:
           rm -f AnimeApp/app/anijw.p12
           rm -f "$ZIP"
           zip -qr "$ZIP" AnimeApp
+          if unzip -Z1 "$ZIP" | grep -q 'anijw.p12'; then
+            echo "Legacy signing file still exists in archive"
+            exit 1
+          fi
+          if unzip -p "$ZIP" AnimeApp/app/build.gradle.kts | grep -q 'anijw2026'; then
+            echo "Legacy signing password still exists in archive"
+            exit 1
+          fi
 
           # Persist the cleaned source archive; skip-ci prevents a rebuild loop.
           git config user.name "github-actions[bot]"
