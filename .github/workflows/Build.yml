@@ -95,6 +95,10 @@ jobs:
               "import java.net.URL",
               "import java.net.HttpURLConnection\nimport java.net.URL",
           )
+          source = source.replace(
+              "import org.json.JSONObject",
+              "import org.json.JSONArray" + chr(10) + "import org.json.JSONObject",
+          )
           source = re.sub(
               r'const val CATALOG_URL = .*',
               '''const val SUPABASE_URL = "https://kuvjesmcyfnguhxwyxrl.supabase.co"
