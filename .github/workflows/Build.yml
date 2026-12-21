@@ -121,7 +121,6 @@ jobs:
                   connection.connectTimeout = 15000
                   connection.readTimeout = 20000
                   connection.setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
-                  connection.setRequestProperty("Authorization", "Bearer $SUPABASE_PUBLISHABLE_KEY")
                   connection.setRequestProperty("Accept", "application/json")
                   val code = connection.responseCode
                   val stream = if (code in 200..299) connection.inputStream else connection.errorStream
