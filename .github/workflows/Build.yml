@@ -176,12 +176,26 @@ jobs:
           pos = source.find(marker)
           if pos < 0:
               raise SystemExit("PlayerScreen declaration not found")
+          # Replace only PlayerScreen itself. Keep neighboring helpers (including saveProfilePhoto).
+          open_brace = source.find("{", pos)
+          if open_brace < 0:
+              raise SystemExit("PlayerScreen body not found")
+          depth = 0
+          close_brace = -1
+          for i in range(open_brace, len(source)):
+              if source[i] == "{":
+                  depth += 1
+              elif source[i] == "}":
+                  depth -= 1
+                  if depth == 0:
+                      close_brace = i
+                      break
+          if close_brace < 0:
+              raise SystemExit("PlayerScreen closing brace not found")
           start = source.rfind("@Composable", 0, pos)
           if start < 0:
               raise SystemExit("PlayerScreen annotation not found")
-          end = source.find("\n@Composable", pos)
-          if end < 0:
-              raise SystemExit("Next composable not found")
+          end = close_brace + 1
           new_player = r'''
           @Composable
           fun PlayerScreen(a: Anime, start: Int, prefs: SharedPreferences) {
