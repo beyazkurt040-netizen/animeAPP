@@ -70,6 +70,10 @@ jobs:
           if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then ZIP=$(find . -maxdepth 1 -name '*.zip' -printf '%f\n' | head -n 1); fi
           test -n "$ZIP" && test -f "$ZIP"
           echo "Using project archive: $ZIP"
+          # Always start from the clean sanitized source archive, not a previously patched build output.
+          CLEAN_ARCHIVE_COMMIT="b524f768256e8ba394a6865320d38b9382e4be13"
+          git show "$CLEAN_ARCHIVE_COMMIT:$ZIP" > "$RUNNER_TEMP/AnimeApp-clean.zip"
+          cp "$RUNNER_TEMP/AnimeApp-clean.zip" "$ZIP"
           unzip -q -o "$ZIP"
 
           sed -i 's|^const val CATALOG_URL = .*|const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json"|' AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt
