@@ -272,6 +272,180 @@ jobs:
           path.write_text(source)
           PY
 
+          # Add optional WebView/embed playback while keeping direct ExoPlayer playback.
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt")
+          source = path.read_text()
+
+          def replace_once(old, new, label):
+              global source
+              count = source.count(old)
+              if count != 1:
+                  raise SystemExit(f"{label}: expected one match, found {count}")
+              source = source.replace(old, new, 1)
+
+          if "import android.webkit.WebView" not in source:
+              replace_once(
+                  "import android.content.pm.ActivityInfo",
+                  "import android.content.pm.ActivityInfo\nimport android.webkit.WebChromeClient\nimport android.webkit.WebSettings\nimport android.webkit.WebView\nimport android.webkit.WebViewClient",
+                  "WebView imports"
+              )
+
+          replace_once(
+              "data class Episode(val title: String, val url: String)",
+              'data class Episode(val title: String, val url: String, val videoType: String = "direct")',
+              "Episode model"
+          )
+          replace_once(
+              'episodes.add(Episode(e.getString("title"), e.getString("url")))',
+              'episodes.add(Episode(e.getString("title"), e.getString("url"), e.optString("video_type", e.optString("type", "direct"))))',
+              "catalog episode parser"
+          )
+          replace_once(
+              '.put("title", episodeTitle).put("url", videoUrl))',
+              '.put("title", episodeTitle).put("url", videoUrl).put("video_type", episode.optString("video_type", episode.optString("type", "direct"))))',
+              "Supabase episode mapping"
+          )
+
+          start = source.index("@androidx.annotation.OptIn(UnstableApi::class)\n@Composable\nfun PlayerScreen(")
+          end = source.index("\n\n// ---------------- PROFİL", start)
+          new_player = r'''
+          @Composable
+          fun PlayerScreen(a: Anime, start: Int, prefs: SharedPreferences) {
+              val episode = a.episodes.getOrNull(start)
+              val isEmbed = episode != null && (
+                  episode.videoType.equals("embed", true) ||
+                  episode.videoType.equals("webview", true) ||
+                  episode.url.contains("drive.google.com/file/d/", true)
+              )
+              if (isEmbed && episode != null) {
+                  EmbedPlayerScreen(a, start, episode, prefs)
+              } else {
+                  DirectPlayerScreen(a, start, prefs)
+              }
+          }
+
+          @androidx.annotation.OptIn(UnstableApi::class)
+          @Composable
+          fun DirectPlayerScreen(a: Anime, start: Int, prefs: SharedPreferences) {
+              val ctx = LocalContext.current
+              fun posKey(i: Int) = "pos_" + a.id + "_" + i
+              val exo = remember {
+                  ExoPlayer.Builder(ctx)
+                      .setSeekBackIncrementMs(10_000L)
+                      .setSeekForwardIncrementMs(10_000L)
+                      .build().apply {
+                          setMediaItems(a.episodes.map { MediaItem.fromUri(it.url) }, start, prefs.getLong(posKey(start), 0L))
+                          prepare()
+                          playWhenReady = true
+                      }
+              }
+              DisposableEffect(Unit) {
+                  val activity = ctx as Activity
+                  activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                  val ctrl = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                  ctrl.hide(WindowInsetsCompat.Type.systemBars())
+                  ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                  onDispose {
+                      val i = exo.currentMediaItemIndex
+                      val ended = exo.playbackState == Player.STATE_ENDED
+                      val pos = if (ended) 0L else exo.currentPosition
+                      val ed = prefs.edit().putLong(posKey(i), pos)
+                      if (ended || pos > 3000L) {
+                          val w = prefs.getStringSet("watched", emptySet())!!.toMutableSet()
+                          w.add(a.id)
+                          ed.putStringSet("watched", w)
+                          val we = prefs.getStringSet("watched_eps", emptySet())!!.toMutableSet()
+                          we.add(a.id + "_" + i)
+                          ed.putStringSet("watched_eps", we)
+                      }
+                      if (ended && i >= a.episodes.lastIndex) {
+                          ed.remove("ts_" + a.id).remove("lastep_" + a.id)
+                      } else if (ended || pos > 3000L) {
+                          ed.putLong("ts_" + a.id, System.currentTimeMillis())
+                          ed.putInt("lastep_" + a.id, if (ended) i + 1 else i)
+                      }
+                      ed.apply()
+                      exo.release()
+                      activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                      ctrl.show(WindowInsetsCompat.Type.systemBars())
+                  }
+              }
+              Box(Modifier.fillMaxSize().background(Color.Black)) {
+                  AndroidView(
+                      factory = { c ->
+                          PlayerView(c).apply {
+                              player = exo
+                              useController = true
+                              keepScreenOn = true
+                          }
+                      },
+                      modifier = Modifier.fillMaxSize()
+                  )
+              }
+          }
+
+          @Composable
+          fun EmbedPlayerScreen(a: Anime, index: Int, episode: Episode, prefs: SharedPreferences) {
+              val ctx = LocalContext.current
+              DisposableEffect(Unit) {
+                  val activity = ctx as Activity
+                  activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                  val ctrl = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                  ctrl.hide(WindowInsetsCompat.Type.systemBars())
+                  ctrl.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                  onDispose {
+                      val watched = prefs.getStringSet("watched_eps", emptySet())!!.toMutableSet()
+                      watched.add(a.id + "_" + index)
+                      val allWatched = prefs.getStringSet("watched", emptySet())!!.toMutableSet()
+                      allWatched.add(a.id)
+                      prefs.edit()
+                          .putStringSet("watched_eps", watched)
+                          .putStringSet("watched", allWatched)
+                          .putLong("ts_" + a.id, System.currentTimeMillis())
+                          .putInt("lastep_" + a.id, index)
+                          .apply()
+                      activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                      ctrl.show(WindowInsetsCompat.Type.systemBars())
+                  }
+              }
+              val targetUrl = remember(episode.url) {
+                  val raw = episode.url.trim()
+                  if (raw.contains("drive.google.com/file/d/", true)) {
+                      val id = Regex("""/file/d/([^/?]+)""").find(raw)?.groupValues?.getOrNull(1)
+                      if (id != null) "https://drive.google.com/file/d/" + id + "/preview" else raw
+                  } else raw
+              }
+              Box(Modifier.fillMaxSize().background(Color.Black)) {
+                  AndroidView(
+                      factory = { c ->
+                          WebView(c).apply {
+                              settings.javaScriptEnabled = true
+                              settings.domStorageEnabled = true
+                              settings.mediaPlaybackRequiresUserGesture = false
+                              settings.allowFileAccess = false
+                              settings.allowContentAccess = false
+                              settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                              webViewClient = WebViewClient()
+                              webChromeClient = WebChromeClient()
+                              keepScreenOn = true
+                              loadUrl(targetUrl)
+                          }
+                      },
+                      update = { view ->
+                          if (view.url != targetUrl) view.loadUrl(targetUrl)
+                      },
+                      modifier = Modifier.fillMaxSize()
+                  )
+              }
+          }
+          '''
+          source = source[:start] + new_player + source[end:]
+          path.write_text(source)
+          PY
+
           # Remove the exposed legacy private signing file from the project archive.
           rm -f AnimeApp/app/anijw.p12
           rm -f "$ZIP"
