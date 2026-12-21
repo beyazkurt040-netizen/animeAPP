@@ -246,27 +246,31 @@ jobs:
                   )
               }
               # Add the user-approved Google Drive test episode to the catalog at build time.
-          drive_url = "https://drive.google.com/file/d/1mYP5LqpM1yjJqSa-bgZOW5xjbtXej2Te/view?usp=drivesdk"
-          vinland = None
-          for i in range(result.length()):
-              candidate = result.getJSONObject(i)
-              if candidate.optString("title").equals("Vinland Saga", ignoreCase=True):
+          var vinland: JSONObject? = null
+          for (i in 0 until result.length()) {
+              val candidate = result.getJSONObject(i)
+              if (candidate.optString("title").equals("Vinland Saga", ignoreCase = true)) {
                   vinland = candidate
                   break
-          if vinland is None:
+              }
+          }
+          if (vinland == null) {
               vinland = JSONObject().put("id", "vinland-saga").put("title", "Vinland Saga").put("cover", "https://picsum.photos/seed/vinlandsaga/400/600").put("banner", "").put("description", "Vinland Saga").put("category", "Tarihi, Macera, Aksiyon").put("featured", false).put("episodes", JSONArray())
               result.put(vinland)
-          eps = vinland.optJSONArray("episodes")
-          if eps is None:
-              eps = JSONArray()
-              vinland.put("episodes", eps)
-          already_added = False
-          for i in range(eps.length()):
-              if eps.getJSONObject(i).optString("url") == drive_url:
-                  already_added = True
+          }
+          val targetAnime = vinland ?: throw IllegalStateException("Vinland Saga catalog entry missing")
+          val eps = targetAnime.optJSONArray("episodes") ?: JSONArray().also { targetAnime.put("episodes", it) }
+          val driveUrl = "https://drive.google.com/file/d/1mYP5LqpM1yjJqSa-bgZOW5xjbtXej2Te/view?usp=drivesdk"
+          var alreadyAdded = false
+          for (i in 0 until eps.length()) {
+              if (eps.getJSONObject(i).optString("url") == driveUrl) {
+                  alreadyAdded = true
                   break
-          if not already_added:
-              eps.put(JSONObject().put("title", "1. Bölüm").put("url", drive_url).put("video_type", "embed"))
+              }
+          }
+          if (!alreadyAdded) {
+              eps.put(JSONObject().put("title", "1. Bölüm").put("url", driveUrl).put("video_type", "embed"))
+          }
 
           return JSONObject().put("animes", result).toString()
           }
