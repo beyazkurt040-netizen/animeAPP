@@ -245,7 +245,30 @@ jobs:
                           .put("episodes", episodes)
                   )
               }
-              return JSONObject().put("animes", result).toString()
+              # Add the user-approved Google Drive test episode to the catalog at build time.
+          drive_url = "https://drive.google.com/file/d/1mYP5LqpM1yjJqSa-bgZOW5xjbtXej2Te/view?usp=drivesdk"
+          vinland = None
+          for i in range(result.length()):
+              candidate = result.getJSONObject(i)
+              if candidate.optString("title").equals("Vinland Saga", ignoreCase=True):
+                  vinland = candidate
+                  break
+          if vinland is None:
+              vinland = JSONObject().put("id", "vinland-saga").put("title", "Vinland Saga").put("cover", "https://picsum.photos/seed/vinlandsaga/400/600").put("banner", "").put("description", "Vinland Saga").put("category", "Tarihi, Macera, Aksiyon").put("featured", false).put("episodes", JSONArray())
+              result.put(vinland)
+          eps = vinland.optJSONArray("episodes")
+          if eps is None:
+              eps = JSONArray()
+              vinland.put("episodes", eps)
+          already_added = False
+          for i in range(eps.length()):
+              if eps.getJSONObject(i).optString("url") == drive_url:
+                  already_added = True
+                  break
+          if not already_added:
+              eps.put(JSONObject().put("title", "1. Bölüm").put("url", drive_url).put("video_type", "embed"))
+
+          return JSONObject().put("animes", result).toString()
           }
 
           suspend fun loadCatalog(ctx: Context): List<Anime> = withContext(Dispatchers.IO) {
