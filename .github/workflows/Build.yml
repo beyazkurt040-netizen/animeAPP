@@ -117,170 +117,30 @@ jobs:
           path.write_text(source)
           PY
 
-          # Connect the app's read-only catalog to Supabase using the publishable key and RLS.
+          # Add the approved Drive test episode to the existing remote catalog.
           python3 - <<'PY'
+          import json
           from pathlib import Path
-          import re
 
-          path = Path("AnimeApp/app/src/main/java/com/example/animeapp/MainActivity.kt")
-          source = path.read_text()
-
-          if "import java.net.HttpURLConnection" not in source:
-              source = source.replace(
-                  "import java.net.URL",
-                  "import java.net.HttpURLConnection" + chr(10) + "import java.net.URL",
-              )
-          if "import org.json.JSONArray" not in source:
-              source = source.replace(
-                  "import org.json.JSONObject",
-                  "import org.json.JSONArray" + chr(10) + "import org.json.JSONObject",
-              )
-          source = re.sub(
-              r'const val CATALOG_URL = .*',
-              '''const val SUPABASE_URL = "https://kuvjesmcyfnguhxwyxrl.supabase.co"
-          const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DkT5K6eZBq4trNYXqUX6BQ_jx29tlCX"''',
-              source,
-              count=1,
-          )
-
-          start = source.index("suspend fun loadCatalog(")
-          end = source.index("\nclass MainActivity", start)
-          new_loader = """
-          private fun supabaseGet(resource: String): String {
-              val connection = URL("$SUPABASE_URL/rest/v1/$resource").openConnection() as HttpURLConnection
-              try {
-                  connection.requestMethod = "GET"
-                  connection.connectTimeout = 15000
-                  connection.readTimeout = 20000
-                  connection.setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
-                  connection.setRequestProperty("Accept", "application/json")
-                  val code = connection.responseCode
-                  val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-                  val body = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                  if (code !in 200..299) {
-                      throw IllegalStateException("Supabase bağlantı hatası ($code)")
-                  }
-                  return body
-              } finally {
-                  connection.disconnect()
+          path = Path("catalog.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          animes = data.setdefault("animes", [])
+          anime = next((x for x in animes if x.get("title", "").strip().lower() == "vinland saga"), None)
+          if anime is None:
+              anime = {
+                  "id": "vinland-saga",
+                  "title": "Vinland Saga",
+                  "cover": "https://picsum.photos/seed/vinlandsaga/400/600",
+                  "description": "Vinland Saga",
+                  "category": "Tarihi, Macera, Aksiyon",
+                  "episodes": []
               }
-          }
-
-          private fun buildSupabaseCatalog(): String {
-              val animeRows = JSONArray(
-                  supabaseGet("animes?select=*&is_published=eq.true")
-              )
-              val episodeRows = JSONArray(
-                  supabaseGet("episodes?select=*&is_published=eq.true")
-              )
-              val result = JSONArray()
-
-              for (i in 0 until animeRows.length()) {
-                  val anime = animeRows.getJSONObject(i)
-                  val animeId = anime.optString("id")
-                  if (animeId.isBlank()) continue
-                  val animeTitle = anime.optString("title").ifBlank { anime.optString("name") }.ifBlank { anime.optString("anime_name") }
-                  val poster = anime.optString("poster_url")
-                      .ifBlank { anime.optString("cover_url") }
-                      .ifBlank { anime.optString("image_url") }
-                      .ifBlank { anime.optString("cover_image_url") }
-                      .ifBlank { anime.optString("poster") }
-                      .ifBlank { anime.optString("cover") }
-                  val description = anime.optString("description")
-                      .ifBlank { anime.optString("synopsis") }
-
-                  val episodes = JSONArray()
-                  for (j in 0 until episodeRows.length()) {
-                      val episode = episodeRows.getJSONObject(j)
-                      if (episode.optString("anime_id") != animeId) continue
-                      val videoUrl = episode.optString("video_url")
-                          .ifBlank { episode.optString("url") }
-                      if (videoUrl.isBlank()) continue
-
-                      val season = episode.optInt("season_number", 1)
-                      val number = episode.optInt("episode_number", j + 1)
-                      val episodeTitle = episode.optString("episode_title")
-                          .ifBlank { episode.optString("title") }
-                          .ifBlank { "Sezon $season · Bölüm $number" }
-                      episodes.put(JSONObject().put("title", episodeTitle).put("url", videoUrl))
-                  }
-                  if (episodes.length() == 0) continue
-
-                  val genreArray = anime.optJSONArray("genres")
-                  val genres = when {
-                      genreArray != null -> (0 until genreArray.length())
-                          .mapNotNull { genreArray.optString(it).takeIf { value -> value.isNotBlank() } }
-                          .joinToString(", ")
-                          .ifBlank { "Genel" }
-                      anime.optString("genres").isNotBlank() -> anime.optString("genres")
-                      anime.optString("genre").isNotBlank() -> anime.optString("genre")
-                      else -> anime.optString("category").ifBlank { "Genel" }
-                  }
-
-                  result.put(
-                      JSONObject()
-                          .put("id", animeId)
-                          .put("title", animeTitle)
-                          .put("cover", poster)
-                          .put("banner", "")
-                          .put("description", description)
-                          .put("category", genres)
-                          .put("featured", false)
-                          .put("episodes", episodes)
-                  )
-              }
-              // Add the user-approved Google Drive test episode to the catalog at build time.
-          var vinland: JSONObject? = null
-          for (i in 0 until result.length()) {
-              val candidate = result.getJSONObject(i)
-              if (candidate.optString("title").equals("Vinland Saga", ignoreCase = true)) {
-                  vinland = candidate
-                  break
-              }
-          }
-          if (vinland == null) {
-              vinland = JSONObject().put("id", "vinland-saga").put("title", "Vinland Saga").put("cover", "https://picsum.photos/seed/vinlandsaga/400/600").put("banner", "").put("description", "Vinland Saga").put("category", "Tarihi, Macera, Aksiyon").put("featured", false).put("episodes", JSONArray())
-              result.put(vinland)
-          }
-          val targetAnime = vinland ?: throw IllegalStateException("Vinland Saga catalog entry missing")
-          val eps = targetAnime.optJSONArray("episodes") ?: JSONArray().also { targetAnime.put("episodes", it) }
-          val driveUrl = "https://drive.google.com/file/d/1mYP5LqpM1yjJqSa-bgZOW5xjbtXej2Te/view?usp=drivesdk"
-          var alreadyAdded = false
-          for (i in 0 until eps.length()) {
-              if (eps.getJSONObject(i).optString("url") == driveUrl) {
-                  alreadyAdded = true
-                  break
-              }
-          }
-          if (!alreadyAdded) {
-              eps.put(JSONObject().put("title", "1. Bölüm").put("url", driveUrl).put("video_type", "embed"))
-          }
-
-          return JSONObject().put("animes", result).toString()
-          }
-
-          suspend fun loadCatalog(ctx: Context): List<Anime> = withContext(Dispatchers.IO) {
-              val prefs = ctx.getSharedPreferences("anime", Context.MODE_PRIVATE)
-              try {
-                  val text = buildSupabaseCatalog()
-                  val parsed = parseCatalog(text)
-                  if (parsed.isNotEmpty()) {
-                      prefs.edit().putString("catalog_cache", text).apply()
-                      parsed
-                  } else {
-                      val cached = prefs.getString("catalog_cache", null)
-                      if (cached != null) parseCatalog(cached)
-                      else parseCatalog(ctx.assets.open("catalog.json").bufferedReader().use { it.readText() })
-                  }
-              } catch (e: Exception) {
-                  val cached = prefs.getString("catalog_cache", null)
-                  if (cached != null) parseCatalog(cached)
-                  else parseCatalog(ctx.assets.open("catalog.json").bufferedReader().use { it.readText() })
-              }
-          }
-          """
-          source = source[:start] + new_loader + source[end:]
-          path.write_text(source)
+              animes.append(anime)
+          episodes = anime.setdefault("episodes", [])
+          url = "https://drive.google.com/file/d/1mYP5LqpM1yjJqSa-bgZOW5xjbtXej2Te/view?usp=drivesdk"
+          if not any(e.get("url") == url for e in episodes):
+              episodes.append({"title": "1. Bölüm", "url": url})
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
           PY
 
           # Add optional WebView/embed playback while keeping direct ExoPlayer playback.
@@ -473,7 +333,7 @@ jobs:
           # Persist the cleaned source archive; skip-ci prevents a rebuild loop.
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$ZIP"
+          git add "$ZIP" catalog.json
           if ! git diff --cached --quiet; then
             git commit -m "Remove exposed legacy signing material [skip ci]"
             git pull --rebase origin main
