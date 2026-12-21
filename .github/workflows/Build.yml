@@ -84,14 +84,13 @@ jobs:
           key_line = 'const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_DkT5K6eZBq4trNYXqUX6BQ_jx29tlCX"'
           if key_line not in s:
               raise SystemExit("Supabase key declaration not found")
-          catalog_line = 'const val CATALOG_URL = "https://raw.githubusercontent.com/${{ github.repository }}/main/catalog.json?v=${{ github.sha }}"'
           import os
           catalog_line = 'const val CATALOG_URL = "https://raw.githubusercontent.com/' + os.environ.get("GITHUB_REPOSITORY", "beyazkurt040-netizen/animeAPP") + '/main/catalog.json?v=' + os.environ.get("GITHUB_SHA", "latest") + '"'
           if "const val CATALOG_URL =" in s:
               import re
               s = re.sub(r'const val CATALOG_URL = .*', catalog_line, s, count=1)
           else:
-              s = s.replace(key_line, key_line + "\\n" + catalog_line, 1)
+              s = s.replace(key_line, key_line + chr(10) + catalog_line, 1)
           marker = "suspend fun loadCatalog("
           pos = s.find(marker)
           if pos < 0:
