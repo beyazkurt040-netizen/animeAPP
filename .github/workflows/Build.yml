@@ -93,7 +93,7 @@ jobs:
           source = path.read_text()
           source = source.replace(
               "import java.net.URL",
-              "import java.net.HttpURLConnection\\nimport java.net.URL",
+              "import java.net.HttpURLConnection\nimport java.net.URL",
           )
           source = re.sub(
               r'const val CATALOG_URL = .*',
@@ -104,7 +104,7 @@ jobs:
           )
 
           start = source.index("suspend fun loadCatalog(")
-          end = source.index("\\nclass MainActivity", start)
+          end = source.index("\nclass MainActivity", start)
           new_loader = """
           private fun supabaseGet(resource: String): String {
               val connection = URL("$SUPABASE_URL/rest/v1/$resource").openConnection() as HttpURLConnection
