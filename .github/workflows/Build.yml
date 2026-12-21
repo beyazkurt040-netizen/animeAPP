@@ -23,6 +23,30 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Verify Supabase catalog API
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import urllib.request
+
+          base = "https://kuvjesmcyfnguhxwyxrl.supabase.co"
+          key = "sb_publishable_DkT5K6eZBq4trNYXqUX6BQ_jx29tlCX"
+
+          for table in ("animes", "episodes"):
+              url = f"{base}/rest/v1/{table}?select=id,is_published&is_published=eq.true&limit=1"
+              request = urllib.request.Request(
+                  url,
+                  headers={"apikey": key, "Accept": "application/json"},
+              )
+              with urllib.request.urlopen(request, timeout=20) as response:
+                  rows = json.loads(response.read().decode("utf-8"))
+              if not isinstance(rows, list):
+                  raise SystemExit(f"{table}: API did not return a JSON array")
+              print(f"{table}: API OK; published rows available: {len(rows)}")
+          PY
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
